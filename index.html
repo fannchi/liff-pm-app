@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>WorkFlow 專案管理 — LINE LIFF</title>
+  <meta name="description" content="內建 LINE 多頁籤圖文選單（雙頁籤＋8宮格＋底部可收合列）的專案管理 LINE LIFF 應用程式。" />
+  <!-- Official LINE LIFF v2 CDN Edge Path (auto-receives v2.31.1+ security patches) -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: rgba(29, 78, 216, 0.09);
+      --primary-text: #ffffff;
+      --line-green: #06c755;
+      --warning-bg: #fef3c7;
+      --warning-text: #b45309;
+      --success-text: #15803d;
+      --brand-navy: #091e42;
+      --brand-tab-active: #2684ff;
+      --toggle-bar-bg: #111827;
+      --shadow-dock: 0 -8px 28px rgba(15, 23, 42, 0.14);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #131c2e;
+        --surface-subtle: #0f172a;
+        --border: #243249;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-hover: #2563eb;
+        --primary-soft: rgba(59, 130, 246, 0.15);
+        --primary-text: #ffffff;
+        --warning-bg: rgba(245, 158, 11, 0.16);
+        --warning-text: #fbbf24;
+        --success-text: #4ade80;
+        --shadow-dock: 0 -10px 32px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .header-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--brand-navy);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* LINE Profile Pill */
+    .profile-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px 4px 5px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 12px;
+      max-width: 150px;
+    }
+    .profile-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--line-green);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .profile-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .liff-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+    .liff-dot.connected { background: var(--line-green); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: opacity 140ms ease, background-color 140ms ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: var(--primary-text); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-line { background: var(--line-green); color: #ffffff; }
+    .btn-line:hover { opacity: 0.92; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--surface-subtle); }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 14px calc(305px + env(safe-area-inset-bottom, 0px));
+      transition: padding-bottom 220ms ease;
+    }
+    .workspace.menu-collapsed {
+      padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* LIFF Context Bar */
+    .liff-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .liff-status-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .liff-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-value-row {
+      margin-top: 4px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .kpi-value { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .progress-track {
+      margin-top: 8px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 260ms ease;
+    }
+
+    /* Main Panel */
+    .view-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      min-height: 260px;
+    }
+    .view-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .view-title-row { display: flex; align-items: center; gap: 8px; }
+    .view-title { font-size: 16px; font-weight: 700; }
+    .tag {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .view-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Kanban */
+    .kanban-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 720px) {
+      .kanban-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .kanban-col {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+    }
+    .kanban-col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .task-card:last-child { margin-bottom: 0; }
+    .task-title { font-size: 13px; font-weight: 600; line-height: 1.4; }
+    .task-title.done { text-decoration: line-through; color: var(--text-muted); }
+    .task-meta {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    /* Forms & Lists */
+    .form-stack { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 540px) { .form-row-2 { grid-template-columns: 1fr 1fr; } }
+    .field-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    .input, .select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .input:focus, .select:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+    .list-item {
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .list-item:last-child { margin-bottom: 0; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .check-row:last-child { border-bottom: none; }
+    .code-box {
+      padding: 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 240px;
+      white-space: pre;
+    }
+
+    /* ===================================================================== */
+    /* LINE-STYLE MULTI-TAB COLLAPSIBLE RICH MENU (BOTTOM DOCK)              */
+    /* ===================================================================== */
+    .rm-dock-wrapper {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .rm-dock {
+      pointer-events: auto;
+      width: 100%;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      overflow: hidden;
+    }
+    @media (min-width: 640px) {
+      .rm-dock {
+        max-width: 540px;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        border-radius: 16px 16px 0 0;
+        box-shadow: var(--shadow-dock);
+      }
+    }
+
+    .rm-collapse {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition: grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+    .rm-collapse.is-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .rm-collapse-inner { overflow: hidden; }
+
+    /* Layer 1: Navy Brand + Dual Tabs */
+    .rm-brand-bar {
+      background: var(--brand-navy);
+      color: #f8fafc;
+      height: 48px;
+      display: flex;
+      align-items: stretch;
+    }
+    .rm-brand-left {
+      width: 43%;
+      padding: 0 8px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .rm-brand-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #7dd3fc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .rm-brand-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rm-tabs {
+      flex: 1;
+      display: flex;
+    }
+    .rm-tab-btn {
+      flex: 1;
+      position: relative;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: color 140ms ease;
+    }
+    .rm-tab-btn::after {
+      content: "";
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: 0;
+      height: 3px;
+      border-radius: 2px 2px 0 0;
+      background: rgba(148, 163, 184, 0.25);
+      transition: background-color 180ms ease, left 180ms ease, right 180ms ease;
+    }
+    .rm-tab-btn.is-active {
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .rm-tab-btn.is-active::after {
+      left: 6%;
+      right: 6%;
+      background: var(--brand-tab-active);
+    }
+    .rm-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #f59e0b;
+      color: #0f172a;
+    }
+
+    /* Layer 2: 2x4 Grid with inset hairline dividers */
+    .rm-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      position: relative;
+      background: var(--surface);
+    }
+    .rm-grid::before {
+      content: "";
+      position: absolute;
+      left: 3%;
+      right: 3%;
+      top: 50%;
+      height: 1px;
+      background: var(--border);
+      pointer-events: none;
+    }
+    .rm-cell {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 15px 4px 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 140ms ease, transform 90ms ease;
+    }
+    .rm-cell:hover { background: var(--primary-soft); }
+    .rm-cell:active { transform: scale(0.96); }
+    .rm-cell.is-active { background: var(--primary-soft); color: var(--primary); }
+    .rm-cell.is-active .rm-cell-label { color: var(--primary); font-weight: 700; }
+    .rm-cell:not(:nth-child(4n))::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 18%;
+      bottom: 18%;
+      width: 1px;
+      background: var(--border);
+    }
+    .rm-cell-badge {
+      position: absolute;
+      top: 7px;
+      right: 10px;
+    }
+    .rm-cell-label {
+      font-size: 12px;
+      line-height: 1.25;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-animate { animation: fadeSlide 170ms ease-out; }
+
+    /* Layer 3: Bottom Toggle Bar (with iOS Safe Area Inset) */
+    .rm-toggle-bar {
+      background: var(--toggle-bar-bg);
+      color: #f1f5f9;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 0 10px env(safe-area-inset-bottom, 0px);
+      display: flex;
+      align-items: center;
+      min-height: calc(44px + env(safe-area-inset-bottom, 0px));
+    }
+    .rm-icon-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .rm-icon-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .rm-toggle-center {
+      flex: 1;
+      height: 44px;
+      border: none;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .rm-chevron { transition: transform 200ms ease; }
+    .rm-state-hint {
+      width: 36px;
+      text-align: right;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+    .modal-backdrop.is-open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .modal-search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .modal-results { max-height: 290px; overflow-y: auto; }
+    .modal-row {
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .modal-row:last-child { border-bottom: none; }
+    .modal-row:hover { background: var(--surface-subtle); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%) translateY(0);
+      bottom: calc(312px + env(safe-area-inset-bottom, 0px));
+      z-index: 40;
+      padding: 8px 14px;
+      border-radius: 9px;
+      background: var(--toggle-bar-bg);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .toast.is-hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(8px);
+      pointer-events: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Top App Bar -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <path d="M14 17.5h7M17.5 14v7"/>
+          </svg>
+        </div>
+        <div style="min-width:0;">
+          <div class="brand-title">Q4 數位平台改版專案</div>
+          <div class="brand-sub" id="header-breadcrumb">專案作業 / 專案看板</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="profile-pill" id="profile-pill" title="LINE LIFF 登入狀態">
+          <span class="profile-avatar" id="profile-avatar">訪</span>
+          <span class="profile-name" id="profile-name">預覽模式</span>
+          <span class="liff-dot" id="liff-dot"></span>
+        </div>
+        <button id="liff-login-btn" type="button" class="btn btn-line hidden">LINE 登入</button>
+        <button id="liff-close-btn" type="button" class="btn btn-outline hidden">關閉</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="workspace" class="workspace">
+    <!-- LIFF Runtime Status & Controls -->
+    <div class="liff-status-bar">
+      <div class="liff-status-left">
+        <span id="liff-status-text">正在初始化 LINE LIFF...</span>
+      </div>
+      <div class="liff-controls">
+        <label class="toggle-inline">
+          <input id="auto-collapse-toggle" type="checkbox" />
+          <span>點擊後自動收合</span>
+        </label>
+        <label class="toggle-inline" title="在 LINE 聊天室開啟時，新增任務／回報工時同步傳送訊息到聊天室">
+          <input id="send-line-msg-toggle" type="checkbox" checked />
+          <span>同步回報聊天室</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="專案概況">
+      <div class="kpi-card">
+        <div class="kpi-label">總任務進度</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="stat-progress">0%</span>
+          <span class="kpi-label" id="stat-done-ratio">0 / 0</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="stat-progress-bar" style="width:0%"></div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">待處理任務</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="stat-open-tasks">0</span>
+          <span class="kpi-label">項</span>
+        </div>
+        <div class="kpi-sub">本週到期 2 項</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">待審簽核</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="stat-approvals">0</span>
+          <span class="kpi-label" style="color:var(--warning-text);font-weight:600;">筆待確認</span>
+        </div>
+        <div class="kpi-sub">於「更多管理」處理</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">本週工時</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="stat-hours">0.0</span>
+          <span class="kpi-label">小時</span>
+        </div>
+        <div class="kpi-sub">預算執行率 61%</div>
+      </div>
+    </section>
+
+    <!-- Dynamic View Container -->
+    <section id="view-container" class="view-panel"></section>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast is-hidden">操作完成</div>
+
+  <!-- Quick Command / Search Modal -->
+  <div id="command-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="快速搜尋功能">
+    <div class="modal-card">
+      <div class="modal-search-bar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);flex-shrink:0;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="command-input" class="modal-search-input" type="text" placeholder="搜尋選單功能（如：簽核、工時、甘特、看板）..." />
+        <button id="close-command-btn" type="button" class="btn btn-outline" style="padding:4px 8px;">關閉</button>
+      </div>
+      <div id="command-results" class="modal-results"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- LINE-STYLE MULTI-TAB COLLAPSIBLE RICH MENU (BOTTOM DOCK)                -->
+  <!-- ======================================================================= -->
+  <nav class="rm-dock-wrapper" aria-label="專案管理多頁籤快捷選單">
+    <div class="rm-dock">
+      <div id="rm-collapse" class="rm-collapse">
+        <div class="rm-collapse-inner">
+          <!-- Layer 1: Brand + Dual Tabs -->
+          <div class="rm-brand-bar">
+            <div class="rm-brand-left">
+              <span class="rm-brand-logo" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M4 15l4-6 4 4 4-8 4 6"/></svg>
+              </span>
+              <span class="rm-brand-text">WorkFlow 專案</span>
+            </div>
+            <div class="rm-tabs" role="tablist" aria-label="選單頁籤">
+              <button type="button" role="tab" aria-selected="true" data-tab="work" class="rm-tab-btn is-active">專案作業</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="more" class="rm-tab-btn">
+                <span>更多管理</span>
+                <span id="tab-more-badge" class="rm-badge">3</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Layer 2: 2x4 Grid -->
+          <div id="rm-grid" class="rm-grid" role="tabpanel"></div>
+        </div>
+      </div>
+
+      <!-- Layer 3: Bottom Collapse Bar -->
+      <div class="rm-toggle-bar">
+        <button id="open-command-btn" type="button" class="rm-icon-btn" title="快速搜尋功能" aria-label="快速搜尋功能">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2.5"/>
+            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>
+          </svg>
+        </button>
+
+        <button id="toggle-menu-btn" type="button" aria-expanded="true" aria-controls="rm-collapse" class="rm-toggle-center">
+          <span>專案管理服務選單</span>
+          <svg id="rm-chevron" class="rm-chevron" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5H7z"/></svg>
+        </button>
+
+        <span id="rm-state-hint" class="rm-state-hint">收合</span>
+      </div>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. LINE LIFF CONFIGURATION (填入你的 LIFF ID 即可正式上線)
+    // =========================================================================
+    const LIFF_CONFIG = {
+      // TODO: 到 LINE Developers Console 建立 LIFF App 後，將 ID 貼在這裡，例如 "2001234567-AbCdEfGh"
+      // 保留空字串時，會自動以「預覽／本機測試模式」運作，不會報錯。
+      liffId: "",
+      // 在外部瀏覽器開啟時是否自動導向 LINE 登入（建議先 false，改由右上角按鈕手動觸發）
+      autoLoginExternal: false
+    };
+
+    // =========================================================================
+    // 2. MENU CONFIGURATION (2 Tabs x 8 Buttons)
+    // =========================================================================
+    const MENU_CONFIG = {
+      brand: "WorkFlow 專案",
+      toggleLabel: "專案管理服務選單",
+      tabs: [
+        {
+          id: "work",
+          label: "專案作業",
+          items: [
+            { id: "new-task", label: "建立任務", desc: "快速指派新任務，並可同步回報到 LINE 聊天室", icon: "plusSquare" },
+            { id: "kanban", label: "專案看板", desc: "檢視待處理、進行中與已完成狀態", icon: "kanban" },
+            { id: "gantt", label: "進度甘特", desc: "掌握階段里程碑與排程時程", icon: "timeline" },
+            { id: "my-tasks", label: "我的待辦", desc: "依 LINE 登入身分檢視並勾選個人工作", icon: "checkList" },
+            { id: "timelog", label: "工時回報", desc: "登記今日投入工時，支援同步回傳聊天室", icon: "clock" },
+            { id: "meetings", label: "會議紀錄", desc: "查閱週會結論與待辦事項", icon: "fileText" },
+            { id: "files", label: "檔案中心", desc: "設計稿、規格書與交付檔案連結", icon: "folder" },
+            { id: "updates", label: "專案動態", desc: "團隊留言與最新進度紀錄", icon: "messages" }
+          ]
+        },
+        {
+          id: "more",
+          label: "更多管理",
+          items: [
+            { id: "members", label: "成員權限", desc: "檢視專案成員與角色分工", icon: "users" },
+            { id: "budget", label: "預算成本", desc: "追蹤專案核定預算與執行率", icon: "dollar" },
+            { id: "risks", label: "風險追蹤", desc: "控管時程延誤與技術風險項目", icon: "alert" },
+            { id: "approvals", label: "待審簽核", desc: "核准變更申請與請款項目（可同步回報）", icon: "stamp", badgeKey: "approvals" },
+            { id: "reports", label: "進度報表", desc: "本週完成率與工時分布統計", icon: "chart" },
+            { id: "clients", label: "客戶窗口", desc: "聯絡資訊與驗收排程", icon: "briefcase" },
+            { id: "automation", label: "自動通知", desc: "到期提醒與狀態連動規則", icon: "zap" },
+            { id: "liff-info", label: "LIFF 設定", desc: "檢視 LIFF 狀態、深層連結與選單 JSON", icon: "sliders" }
+          ]
+        }
+      ]
+    };
+
+    const ICONS = {
+      plusSquare: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>`,
+      kanban: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16M9 11h6"/></svg>`,
+      timeline: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18M7 13h5M11 17h6"/></svg>`,
+      checkList: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 13 2 2 4-4"/></svg>`,
+      clock: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>`,
+      fileText: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>`,
+      folder: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>`,
+      messages: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+      users: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+      dollar: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1M12 6v2m0 8v2"/></svg>`,
+      alert: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m10.29 3.86-8.4 14.1A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.71-3.04l-8.4-14.1a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>`,
+      stamp: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+      chart: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v2M11 11v6M15 8v9M19 5v12"/></svg>`,
+      briefcase: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 12h20"/></svg>`,
+      zap: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      sliders: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>`
+    };
+
+    // =========================================================================
+    // 3. STATE & LOCAL STORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = "workflow_liff_pm_v1";
+    const DEFAULT_DATA = {
+      totalHours: 32.5,
+      tasks: [
+        { id: 1, title: "首頁響應式切版與導覽列調整", owner: "林佳穎", due: "12/18", status: "doing", mine: true },
+        { id: 2, title: "串接會員登入 OAuth API 測試", owner: "陳柏翰", due: "12/19", status: "todo", mine: false },
+        { id: 3, title: "整理客戶驗收測試清單 (UAT)", owner: "我", due: "12/17", status: "todo", mine: true },
+        { id: 4, title: "資料庫索引效能壓測報告", owner: "張宇軒", due: "12/20", status: "doing", mine: false },
+        { id: 5, title: "設計系統色彩與按鈕規範定案", owner: "我", due: "12/12", status: "done", mine: true },
+        { id: 6, title: "伺服器部署環境與 SSL 憑證設定", owner: "陳柏翰", due: "12/14", status: "done", mine: false }
+      ],
+      approvals: [
+        { id: "AP-104", title: "新增多語系切換需求變更（+2 人天）", requester: "PM 王怡君", amount: "NT$ 18,000", time: "2 小時前" },
+        { id: "AP-105", title: "雲端 CDN 流量升級方案核銷", requester: "SRE 陳柏翰", amount: "NT$ 4,200", time: "昨天 16:40" },
+        { id: "AP-106", title: "Phase 2 視覺介面設計稿驗收簽核", requester: "UI 林佳穎", amount: "里程碑確認", time: "昨天 11:20" }
+      ],
+      timeLogs: [
+        { date: "12/15", task: "首頁響應式切版與導覽列調整", hours: 3.5, note: "完成 LINE WebView 測試" },
+        { date: "12/14", task: "設計系統色彩與按鈕規範定案", hours: 4.0, note: "確認深淺色對比" }
+      ],
+      automations: [
+        { id: "au1", name: "任務到期前 24 小時發送 LINE 提醒", enabled: true },
+        { id: "au2", name: "簽核通過後自動移至「進行中」看板", enabled: true },
+        { id: "au3", name: "每週五 17:00 彙整工時報表", enabled: false }
+      ]
+    };
+
+    function loadSavedData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        return { ...structuredClone(DEFAULT_DATA), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    const saved = loadSavedData();
+    const state = {
+      activeTab: "work",
+      activeView: "kanban",
+      menuExpanded: true,
+      autoCollapse: false,
+      sendLineMsg: true,
+      liff: {
+        ready: false,
+        inClient: false,
+        loggedIn: false,
+        sdkVersion: "-",
+        os: "-",
+        user: { userId: "", displayName: "我", pictureUrl: "" },
+        error: ""
+      },
+      ...saved
+    };
+
+    function persistData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          totalHours: state.totalHours,
+          tasks: state.tasks,
+          approvals: state.approvals,
+          timeLogs: state.timeLogs,
+          automations: state.automations
+        }));
+      } catch { /* ignore storage quota errors */ }
+    }
+
+    // =========================================================================
+    // 4. LINE LIFF INITIALIZATION & MESSAGING HELPER
+    // =========================================================================
+    async function initLiff() {
+      const statusEl = document.getElementById("liff-status-text");
+      const dotEl = document.getElementById("liff-dot");
+      const loginBtn = document.getElementById("liff-login-btn");
+      const closeBtn = document.getElementById("liff-close-btn");
+
+      if (!LIFF_CONFIG.liffId) {
+        statusEl.textContent = "本機預覽模式（填入 LIFF_CONFIG.liffId 即可在 LINE 內啟用身份與回報）";
+        return;
+      }
+
+      if (typeof liff === "undefined") {
+        state.liff.error = "LIFF SDK 載入失敗，請確認網路連線。";
+        statusEl.textContent = state.liff.error;
+        return;
+      }
+
+      try {
+        await liff.init({ liffId: LIFF_CONFIG.liffId });
+        state.liff.ready = true;
+        state.liff.inClient = liff.isInClient();
+        state.liff.loggedIn = liff.isLoggedIn();
+        state.liff.sdkVersion = liff.getVersion();
+        state.liff.os = liff.getOS();
+
+        if (state.liff.inClient) {
+          closeBtn.classList.remove("hidden");
+        }
+
+        if (!state.liff.loggedIn) {
+          if (LIFF_CONFIG.autoLoginExternal) {
+            liff.login();
+            return;
+          }
+          loginBtn.classList.remove("hidden");
+          statusEl.textContent = `LINE LIFF v${state.liff.sdkVersion}（外部瀏覽器 · 未登入）`;
+        } else {
+          const profile = await liff.getProfile();
+          state.liff.user = {
+            userId: profile.userId,
+            displayName: profile.displayName || "LINE 使用者",
+            pictureUrl: profile.pictureUrl || ""
+          };
+          renderProfileHeader();
+          dotEl.classList.add("connected");
+          statusEl.textContent = state.liff.inClient
+            ? `已連線 LINE App（${state.liff.os.toUpperCase()} · LIFF v${state.liff.sdkVersion}）`
+            : `已透過 LINE 登入（外部瀏覽器 · LIFF v${state.liff.sdkVersion}）`;
+        }
+        renderWorkspaceView();
+      } catch (err) {
+        state.liff.error = err?.message || String(err);
+        statusEl.textContent = `LIFF 初始化失敗：${state.liff.error}`;
+      }
+    }
+
+    function renderProfileHeader() {
+      const nameEl = document.getElementById("profile-name");
+      const avatarEl = document.getElementById("profile-avatar");
+      const { displayName, pictureUrl } = state.liff.user;
+
+      nameEl.textContent = displayName;
+      if (pictureUrl) {
+        const img = document.createElement("img");
+        img.src = pictureUrl;
+        img.alt = displayName;
+        img.className = "profile-avatar";
+        avatarEl.replaceWith(img);
+        img.id = "profile-avatar";
+      } else {
+        avatarEl.textContent = displayName.slice(0, 1);
+      }
+    }
+
+    async function sendLineChatMessage(text) {
+      if (!state.sendLineMsg) return;
+      if (state.liff.ready && state.liff.inClient && typeof liff !== "undefined") {
+        try {
+          await liff.sendMessages([{ type: "text", text }]);
+          showToast("已同步回報到 LINE 聊天室");
+        } catch (err) {
+          showToast("操作已儲存（聊天室未授權 chat_message.write）");
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. UI RENDERING (RICH MENU + 16 VIEWS)
+    // =========================================================================
+    const rmGridEl = document.getElementById("rm-grid");
+    const viewContainer = document.getElementById("view-container");
+    const breadcrumbEl = document.getElementById("header-breadcrumb");
+    const rmCollapseEl = document.getElementById("rm-collapse");
+    const toggleBtnEl = document.getElementById("toggle-menu-btn");
+    const chevronEl = document.getElementById("rm-chevron");
+    const stateHintEl = document.getElementById("rm-state-hint");
+    const workspaceEl = document.getElementById("workspace");
+    const toastEl = document.getElementById("toast");
+    const tabMoreBadgeEl = document.getElementById("tab-more-badge");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.bottom = state.menuExpanded
+        ? "calc(312px + env(safe-area-inset-bottom, 0px))"
+        : "calc(62px + env(safe-area-inset-bottom, 0px))";
+      toastEl.classList.remove("is-hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("is-hidden"), 2300);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+    }
+
+    function updateKPIs() {
+      const total = state.tasks.length;
+      const done = state.tasks.filter(t => t.status === "done").length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById("stat-progress").textContent = pct + "%";
+      document.getElementById("stat-done-ratio").textContent = `${done} / ${total}`;
+      document.getElementById("stat-progress-bar").style.width = pct + "%";
+      document.getElementById("stat-open-tasks").textContent = total - done;
+      document.getElementById("stat-approvals").textContent = state.approvals.length;
+      document.getElementById("stat-hours").textContent = state.totalHours.toFixed(1);
+
+      if (state.approvals.length > 0) {
+        tabMoreBadgeEl.textContent = state.approvals.length;
+        tabMoreBadgeEl.classList.remove("hidden");
+      } else {
+        tabMoreBadgeEl.classList.add("hidden");
+      }
+    }
+
+    function renderRichMenu(animate = false) {
+      const tabObj = MENU_CONFIG.tabs.find(t => t.id === state.activeTab) || MENU_CONFIG.tabs[0];
+      document.querySelectorAll(".rm-tab-btn").forEach(btn => {
+        const selected = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle("is-active", selected);
+        btn.setAttribute("aria-selected", String(selected));
+      });
+
+      rmGridEl.classList.remove("tab-animate");
+      if (animate) {
+        void rmGridEl.offsetWidth;
+        rmGridEl.classList.add("tab-animate");
+      }
+
+      rmGridEl.innerHTML = tabObj.items.map(item => {
+        const active = state.activeView === item.id;
+        const badgeCount = item.badgeKey === "approvals" ? state.approvals.length : 0;
+        const badgeHtml = badgeCount > 0
+          ? `<span class="rm-badge rm-cell-badge">${badgeCount}</span>`
+          : "";
+        return `
+          <button type="button" class="rm-cell ${active ? "is-active" : ""}" data-action-id="${item.id}" title="${escapeHtml(item.desc)}">
+            ${badgeHtml}
+            <span>${ICONS[item.icon] || ICONS.kanban}</span>
+            <span class="rm-cell-label">${escapeHtml(item.label)}</span>
+          </button>
+        `;
+      }).join("");
+
+      rmGridEl.querySelectorAll(".rm-cell").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectView(btn.dataset.actionId);
+          if (state.autoCollapse) setMenuExpanded(false);
+        });
+      });
+    }
+
+    function setMenuExpanded(expanded) {
+      state.menuExpanded = expanded;
+      rmCollapseEl.classList.toggle("is-collapsed", !expanded);
+      workspaceEl.classList.toggle("menu-collapsed", !expanded);
+      toggleBtnEl.setAttribute("aria-expanded", String(expanded));
+      chevronEl.style.transform = expanded ? "rotate(0deg)" : "rotate(180deg)";
+      stateHintEl.textContent = expanded ? "收合" : "展開";
+    }
+
+    function findItemMeta(actionId) {
+      for (const tab of MENU_CONFIG.tabs) {
+        const found = tab.items.find(i => i.id === actionId);
+        if (found) return { tab, item: found };
+      }
+      return { tab: MENU_CONFIG.tabs[0], item: MENU_CONFIG.tabs[0].items[1] };
+    }
+
+    function selectView(actionId, syncUrl = true) {
+      const { tab, item } = findItemMeta(actionId);
+      state.activeTab = tab.id;
+      state.activeView = item.id;
+      breadcrumbEl.textContent = `${tab.label} / ${item.label}`;
+      if (syncUrl && history.replaceState) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("view", item.id);
+        history.replaceState(null, "", url.toString());
+      }
+      renderRichMenu(false);
+      renderWorkspaceView();
+    }
+
+    function renderWorkspaceView() {
+      const { tab, item } = findItemMeta(state.activeView);
+      const currentUserName = state.liff.user.displayName || "我";
+
+      const headHtml = `
+        <div class="view-header">
+          <div>
+            <div class="view-title-row">
+              <h2 class="view-title">${escapeHtml(item.label)}</h2>
+              <span class="tag">${escapeHtml(tab.label)}</span>
+            </div>
+            <div class="view-desc">${escapeHtml(item.desc)}</div>
+          </div>
+        </div>
+      `;
+
+      let bodyHtml = "";
+
+      if (state.activeView === "kanban") {
+        const cols = [
+          { key: "todo", title: "待處理", next: "doing", nextLabel: "開始" },
+          { key: "doing", title: "進行中", next: "done", nextLabel: "完成" },
+          { key: "done", title: "已完成", next: "todo", nextLabel: "重開" }
+        ];
+        bodyHtml = `
+          <div class="kanban-grid">
+            ${cols.map(col => {
+              const list = state.tasks.filter(t => t.status === col.key);
+              return `
+                <div class="kanban-col">
+                  <div class="kanban-col-head">
+                    <span>${col.title}</span>
+                    <span class="tag">${list.length}</span>
+                  </div>
+                  ${list.length ? list.map(t => `
+                    <div class="task-card">
+                      <div class="task-title ${t.status === "done" ? "done" : ""}">${escapeHtml(t.title)}</div>
+                      <div class="task-meta">
+                        <span>${escapeHtml(t.owner)} · ${escapeHtml(t.due)}</span>
+                        <button type="button" class="link-btn" data-move-task="${t.id}" data-next="${col.next}">${col.nextLabel} →</button>
+                      </div>
+                    </div>
+                  `).join("") : `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px 0;">目前無任務</div>`}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else if (state.activeView === "new-task") {
+        bodyHtml = `
+          <form id="new-task-form" class="form-stack">
+            <div>
+              <label class="field-label">任務名稱</label>
+              <input name="title" class="input" required placeholder="例如：確認 LINE LIFF 簽核通知格式" />
+            </div>
+            <div class="form-row-2">
+              <div>
+                <label class="field-label">負責人</label>
+                <select name="owner" class="select">
+                  <option value="${escapeHtml(currentUserName)}">${escapeHtml(currentUserName)}（自己）</option>
+                  <option value="林佳穎">林佳穎 (UI/UX)</option>
+                  <option value="陳柏翰">陳柏翰 (後端)</option>
+                  <option value="張宇軒">張宇軒 (測試)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">預計截止日</label>
+                <input name="due" class="input" value="12/22" />
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="submit" class="btn btn-primary">建立並加入看板</button>
+              <button type="button" class="btn btn-outline" onclick="selectView('kanban')">返回看板</button>
+            </div>
+          </form>
+        `;
+      } else if (state.activeView === "my-tasks") {
+        const mine = state.tasks.filter(t => t.mine || t.owner === currentUserName);
+        bodyHtml = mine.length ? mine.map(t => `
+          <label class="check-row">
+            <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <input type="checkbox" data-toggle-done="${t.id}" ${t.status === "done" ? "checked" : ""} />
+              <span class="task-title ${t.status === "done" ? "done" : ""}" style="font-weight:500;">${escapeHtml(t.title)}</span>
+            </span>
+            <span class="kpi-label" style="flex-shrink:0;">截止 ${escapeHtml(t.due)}</span>
+          </label>
+        `).join("") : `<div style="padding:24px 0;text-align:center;color:var(--text-muted);">目前沒有指派給您的待辦事項</div>`;
+      } else if (state.activeView === "gantt") {
+        const phases = [
+          { name: "需求訪談與規格定案", range: "12/01 – 12/08", left: 0, width: 28, pct: "100%" },
+          { name: "LINE LIFF 多頁籤介面實作", range: "12/06 – 12/16", left: 18, width: 34, pct: "90%" },
+          { name: "後端 API 整合與權限驗證", range: "12/12 – 12/24", left: 38, width: 42, pct: "55%" },
+          { name: "UAT 測試與正式上線", range: "12/22 – 12/30", left: 72, width: 28, pct: "10%" }
+        ];
+        bodyHtml = phases.map(p => `
+          <div style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;">
+              <strong>${p.name}</strong>
+              <span style="color:var(--text-muted);">${p.range}（${p.pct}）</span>
+            </div>
+            <div style="height:22px;border-radius:6px;background:var(--surface-subtle);border:1px solid var(--border);position:relative;overflow:hidden;">
+              <div style="position:absolute;top:3px;bottom:3px;left:${p.left}%;width:${p.width}%;background:var(--primary);border-radius:4px;opacity:0.88;"></div>
+            </div>
+          </div>
+        `).join("");
+      } else if (state.activeView === "timelog") {
+        bodyHtml = `
+          <form id="timelog-form" class="form-stack" style="max-width:none;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+            <div class="form-row-2">
+              <input name="task" class="input" required placeholder="工作項目（例如：完成 LIFF 頁面測試）" />
+              <div style="display:flex;gap:8px;">
+                <input name="hours" type="number" step="0.5" min="0.5" max="24" value="2" required class="input" style="width:92px;" />
+                <input name="note" class="input" placeholder="備註（選填）" />
+                <button type="submit" class="btn btn-primary" style="flex-shrink:0;">送出工時</button>
+              </div>
+            </div>
+          </form>
+          ${state.timeLogs.map(log => `
+            <div class="list-item">
+              <div>
+                <div style="font-size:13px;font-weight:600;">${escapeHtml(log.task)}</div>
+                <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(log.date)} · ${escapeHtml(log.note || "無備註")}</div>
+              </div>
+              <strong style="font-variant-numeric:tabular-nums;">${log.hours} hr</strong>
+            </div>
+          `).join("")}
+        `;
+      } else if (state.activeView === "approvals") {
+        bodyHtml = state.approvals.length ? state.approvals.map(a => `
+          <div class="list-item">
+            <div>
+              <div style="font-size:13px;font-weight:600;"><span style="color:var(--text-muted);font-family:monospace;margin-right:6px;">${a.id}</span>${escapeHtml(a.title)}</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${escapeHtml(a.requester)} · ${escapeHtml(a.amount)} · ${a.time}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-primary" data-approve="${a.id}" data-decision="核准">核准</button>
+              <button type="button" class="btn btn-outline" data-approve="${a.id}" data-decision="退回">退回</button>
+            </div>
+          </div>
+        `).join("") : `<div style="padding:28px 0;text-align:center;color:var(--text-muted);">所有簽核單都已處理完成！</div>`;
+      } else if (state.activeView === "budget") {
+        bodyHtml = `
+          <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px;">
+            <div class="kpi-card"><div class="kpi-label">核定總預算</div><div class="kpi-value" style="font-size:16px;margin-top:4px;">NT$ 1,200,000</div></div>
+            <div class="kpi-card"><div class="kpi-label">已執行成本</div><div class="kpi-value" style="font-size:16px;margin-top:4px;">NT$ 732,000</div></div>
+            <div class="kpi-card"><div class="kpi-label">剩餘可動支</div><div class="kpi-value" style="font-size:16px;margin-top:4px;color:var(--success-text);">NT$ 468,000</div></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+            <span style="color:var(--text-muted);">預算執行率</span><strong>61%</strong>
+          </div>
+          <div class="progress-track" style="height:10px;"><div class="progress-fill" style="width:61%;"></div></div>
+        `;
+      } else if (state.activeView === "automation") {
+        bodyHtml = state.automations.map(au => `
+          <label class="check-row">
+            <span>${escapeHtml(au.name)}</span>
+            <input type="checkbox" data-toggle-auto="${au.id}" ${au.enabled ? "checked" : ""} />
+          </label>
+        `).join("");
+      } else if (state.activeView === "liff-info") {
+        const liffUrlBase = LIFF_CONFIG.liffId ? `https://liff.line.me/${LIFF_CONFIG.liffId}` : "https://liff.line.me/你的LIFF_ID";
+        bodyHtml = `
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="list-item">
+              <div>
+                <div style="font-size:13px;font-weight:600;">LIFF 執行環境</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+                  LIFF ID：${escapeHtml(LIFF_CONFIG.liffId || "尚未填入（預覽模式）")} ｜
+                  在 LINE 內開啟：${state.liff.inClient ? "是" : "否"} ｜
+                  SDK：${escapeHtml(state.liff.sdkVersion)}
+                </div>
+              </div>
+              <button type="button" id="reset-demo-btn" class="btn btn-outline">重設測試資料</button>
+            </div>
+            <div>
+              <div class="field-label">直達特定功能的 LIFF 深層連結範例</div>
+              <div class="code-box">${escapeHtml(
+`${liffUrlBase}?view=kanban      # 專案看板
+${liffUrlBase}?view=new-task    # 建立任務
+${liffUrlBase}?view=timelog     # 工時回報
+${liffUrlBase}?view=approvals   # 待審簽核`
+              )}</div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span class="field-label" style="margin:0;">多頁籤選單設定檔 (JSON)</span>
+                <button type="button" id="copy-json-btn" class="btn btn-primary">複製 JSON</button>
+              </div>
+              <div class="code-box">${escapeHtml(JSON.stringify(MENU_CONFIG, null, 2))}</div>
+            </div>
+          </div>
+        `;
+      } else {
+        const staticMaps = {
+          meetings: [
+            ["12/15 週會：確認 LINE LIFF 多頁籤版型", "確認以 2 頁籤 × 8 格按鈕作為手機端主要操作入口。"],
+            ["12/11 技術評審：身份驗證與資料串接", "採用 LIFF ID Token 傳給後端驗證 LINE 使用者權限。"]
+          ],
+          files: [
+            ["Q4_數位平台改版_功能規格書_v2.3.pdf", "王怡君 更新於 昨天 · 2.4 MB"],
+            ["LINE_LIFF_多頁籤介面規範.fig", "林佳穎 更新於 2 小時前 · Figma"],
+            ["UAT_客戶驗收清單.xlsx", "張宇軒 更新於 12/14 · 184 KB"]
+          ],
+          updates: [
+            ["林佳穎 標註了你", "「底部選單已加上 iOS 安全區間距，在 iPhone LINE 裡不會被底部橫條擋住。」· 15 分鐘前"],
+            ["陳柏翰 更新了進度", "已完成「伺服器部署環境與 SSL 憑證設定」· 2 小時前"]
+          ],
+          members: [
+            ["王怡君 · 專案經理 (PM)", "權限：管理員 · 負責時程與客戶驗收"],
+            ["林佳穎 · UI/UX 設計師", "權限：編輯者 · 負責介面設計"],
+            ["陳柏翰 · 後端工程師", "權限：編輯者 · 負責 API 與部署"],
+            ["張宇軒 · QA 測試工程師", "權限：檢視與回報 · 負責驗收測試"]
+          ],
+          risks: [
+            ["高優先 · 第三方金流測試環境逾時", "因應對策：先以 Mock 介面開發，已請廠商排查。"],
+            ["中優先 · 新增多語系變更需求", "因應對策：已送出 AP-104 變更簽核（+2 人天）。"]
+          ],
+          reports: [
+            ["本週任務完成率：82%（較上週 +9%）", "準時交付 9 項任務，平均處理天數 1.8 天。"],
+            ["團隊工時分配", "開發 54% · 設計 22% · 測試 14% · 會議 10%"]
+          ],
+          clients: [
+            ["李冠宇 · 客戶端專案負責人", "電話：02-2345-6789 #204 · 每週三 14:00 對焦"],
+            ["吳欣怡 · 營運部驗收窗口", "預計 12/26 進行 Phase 2 驗收測試"]
+          ]
+        };
+        const rows = staticMaps[state.activeView] || [];
+        bodyHtml = rows.map(([title, sub]) => `
+          <div class="list-item">
+            <div>
+              <div style="font-size:13px;font-weight:600;">${escapeHtml(title)}</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${escapeHtml(sub)}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      viewContainer.innerHTML = headHtml + bodyHtml;
+      bindViewEvents();
+    }
+
+    function bindViewEvents() {
+      viewContainer.querySelectorAll("[data-move-task]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const task = state.tasks.find(t => t.id === Number(btn.dataset.moveTask));
+          if (!task) return;
+          task.status = btn.dataset.next;
+          persistData();
+          updateKPIs();
+          renderWorkspaceView();
+          showToast(`已更新「${task.title}」狀態`);
+        });
+      });
+
+      viewContainer.querySelectorAll("[data-toggle-done]").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const task = state.tasks.find(t => t.id === Number(cb.dataset.toggleDone));
+          if (!task) return;
+          task.status = cb.checked ? "done" : "todo";
+          persistData();
+          updateKPIs();
+          renderWorkspaceView();
+          showToast(cb.checked ? "已標記完成" : "已改回待辦");
+        });
+      });
+
+      const newTaskForm = document.getElementById("new-task-form");
+      if (newTaskForm) {
+        newTaskForm.addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(newTaskForm);
+          const title = String(fd.get("title") || "").trim();
+          const owner = String(fd.get("owner") || state.liff.user.displayName || "我");
+          const due = String(fd.get("due") || "12/22").trim();
+          if (!title) return;
+          state.tasks.unshift({
+            id: Date.now(),
+            title,
+            owner,
+            due,
+            status: "todo",
+            mine: owner === "我" || owner === state.liff.user.displayName
+          });
+          persistData();
+          updateKPIs();
+          selectView("kanban");
+          showToast(`已建立任務「${title}」`);
+          await sendLineChatMessage(`📌 [新增任務] ${title}\n負責人：${owner}\n截止日：${due}`);
+        });
+      }
+
+      const timelogForm = document.getElementById("timelog-form");
+      if (timelogForm) {
+        timelogForm.addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(timelogForm);
+          const task = String(fd.get("task") || "").trim();
+          const hours = parseFloat(fd.get("hours")) || 0;
+          const note = String(fd.get("note") || "").trim();
+          if (!task || hours <= 0) return;
+          const today = new Date();
+          const dateStr = `${today.getMonth() + 1}/${today.getDate()}`;
+          state.timeLogs.unshift({ date: dateStr, task, hours, note });
+          state.totalHours += hours;
+          persistData();
+          updateKPIs();
+          renderWorkspaceView();
+          showToast(`已登記工時 ${hours} 小時`);
+          await sendLineChatMessage(`⏱️ [工時回報] ${task}\n時數：${hours} 小時${note ? `\n備註：${note}` : ""}`);
+        });
+      }
+
+      viewContainer.querySelectorAll("[data-approve]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.approve;
+          const decision = btn.dataset.decision;
+          const target = state.approvals.find(a => a.id === id);
+          state.approvals = state.approvals.filter(a => a.id !== id);
+          persistData();
+          updateKPIs();
+          renderRichMenu(false);
+          renderWorkspaceView();
+          showToast(`已${decision}簽核單 ${id}`);
+          if (target) {
+            await sendLineChatMessage(`✅ [簽核結果] ${id} ${target.title}\n結果：${decision}`);
+          }
+        });
+      });
+
+      viewContainer.querySelectorAll("[data-toggle-auto]").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const au = state.automations.find(a => a.id === cb.dataset.toggleAuto);
+          if (!au) return;
+          au.enabled = cb.checked;
+          persistData();
+          showToast(au.enabled ? "已啟用規則" : "已停用規則");
+        });
+      });
+
+      const copyBtn = document.getElementById("copy-json-btn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          navigator.clipboard?.writeText(JSON.stringify(MENU_CONFIG, null, 2));
+          showToast("已複製選單 JSON");
+        });
+      }
+
+      const resetBtn = document.getElementById("reset-demo-btn");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          localStorage.removeItem(STORAGE_KEY);
+          Object.assign(state, structuredClone(DEFAULT_DATA));
+          updateKPIs();
+          renderRichMenu(false);
+          renderWorkspaceView();
+          showToast("已重設測試資料");
+        });
+      }
+    }
+
+    // =========================================================================
+    // 6. GLOBAL CONTROLS & DEEP-LINK BOOTSTRAP
+    // =========================================================================
+    document.querySelectorAll(".rm-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.activeTab !== btn.dataset.tab) {
+          state.activeTab = btn.dataset.tab;
+          renderRichMenu(true);
+        }
+      });
+    });
+
+    toggleBtnEl.addEventListener("click", () => setMenuExpanded(!state.menuExpanded));
+    document.getElementById("auto-collapse-toggle").addEventListener("change", e => {
+      state.autoCollapse = e.target.checked;
+    });
+    document.getElementById("send-line-msg-toggle").addEventListener("change", e => {
+      state.sendLineMsg = e.target.checked;
+    });
+    document.getElementById("liff-login-btn").addEventListener("click", () => {
+      if (typeof liff !== "undefined" && state.liff.ready) liff.login();
+    });
+    document.getElementById("liff-close-btn").addEventListener("click", () => {
+      if (typeof liff !== "undefined" && state.liff.inClient) liff.closeWindow();
+    });
+
+    // Quick Search Modal
+    const commandModal = document.getElementById("command-modal");
+    const commandInput = document.getElementById("command-input");
+    const commandResults = document.getElementById("command-results");
+
+    function renderCommandResults(q = "") {
+      const kw = q.trim().toLowerCase();
+      const all = MENU_CONFIG.tabs.flatMap(t => t.items.map(i => ({ ...i, tabLabel: t.label })));
+      const matches = all.filter(i => !kw || i.label.toLowerCase().includes(kw) || i.desc.toLowerCase().includes(kw));
+      commandResults.innerHTML = matches.length ? matches.map(i => `
+        <button type="button" class="modal-row" data-cmd-id="${i.id}">
+          <div>
+            <div style="font-size:13px;font-weight:600;">${escapeHtml(i.label)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(i.desc)}</div>
+          </div>
+          <span class="tag">${escapeHtml(i.tabLabel)}</span>
+        </button>
+      `).join("") : `<div style="padding:18px;text-align:center;font-size:12px;color:var(--text-muted);">找不到符合的功能</div>`;
+
+      commandResults.querySelectorAll("[data-cmd-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectView(btn.dataset.cmdId);
+          commandModal.classList.remove("is-open");
+        });
+      });
+    }
+
+    document.getElementById("open-command-btn").addEventListener("click", () => {
+      commandModal.classList.add("is-open");
+      commandInput.value = "";
+      renderCommandResults("");
+      setTimeout(() => commandInput.focus(), 30);
+    });
+    document.getElementById("close-command-btn").addEventListener("click", () => commandModal.classList.remove("is-open"));
+    commandModal.addEventListener("click", e => { if (e.target === commandModal) commandModal.classList.remove("is-open"); });
+    commandInput.addEventListener("input", e => renderCommandResults(e.target.value));
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if (commandModal.classList.contains("is-open")) commandModal.classList.remove("is-open");
+        else if (state.menuExpanded) setMenuExpanded(false);
+      }
+    });
+
+    // Apply URL deep-link (?view=approvals or ?tab=more) on load
+    const params = new URLSearchParams(window.location.search);
+    const initialView = params.get("view");
+    const initialTab = params.get("tab");
+    if (initialView) {
+      selectView(initialView, false);
+    } else {
+      if (initialTab && MENU_CONFIG.tabs.some(t => t.id === initialTab)) {
+        state.activeTab = initialTab;
+      }
+      updateKPIs();
+      renderRichMenu(false);
+      renderWorkspaceView();
+    }
+    updateKPIs();
+    initLiff();
+  </script>
+</body>
+</html>
