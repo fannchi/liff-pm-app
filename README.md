@@ -41,11 +41,11 @@
 | **3. 建立 LIFF App** | 於 LINE Developers Console 建立 `liff-pm-app`，將 LIFF ID 回填至 `index.html` 的 `LIFF_CONFIG.liffId` 並推送 | LIFF ID：`2013230151-RBIINdVk` |
 | **4. 調整 LIFF 與上線設定** | 尺寸由 `compact` 改為 `full`；Scopes 補勾 `profile`、`chat_message.write`；Channel 狀態由 `Developing` 切換為 `Published` | 全螢幕體驗、支援讀取頭像名稱與聊天室回傳、所有使用者皆可開啟 |
 | **5. 綁定官方帳號** | 於 LINE Login Channel `Basic settings` → `Linked LINE Official Account` 綁定 `@240fkrul/TIG助手` | `userId` 統一，未加好友開啟 LIFF 時可引導加好友 |
-| **6. 圖文選單設計與上架** | 產出 `2500×1686` 四宮格底圖 `richmenu-tig-workflow.jpg`（356 KB），於 LINE Official Account Manager 建立並發布為目前顯示的選單 | 4 格分別對應看板、建任務、工時、簽核；手機／電腦實測通過 |
+| **6. 圖文選單設計與上架** | 產出 `2500×1686` 2×2 初版並升級為 **3×2 六宮格**底圖 `richmenu-tig-3x2.jpg`（463 KB，大字兩行副標題），發布至 TIG助手 後台 | 6 格分別對應專案總覽、公文起草、文件上傳、圖說查詢、技術標準、知識圖卡 |
 
-### 圖文選單底圖預覽
+### 圖文選單底圖預覽（最新版 3×2 六宮格）
 
-![TIG助手 專案管理圖文選單](richmenu-tig-workflow.jpg)
+![TIG助手 3×2 六宮格圖文選單](richmenu-tig-3x2.jpg)
 
 ---
 
@@ -83,9 +83,9 @@
    - **大型（Large）**：`2500 × 1686` px（適合 2×2 四格、3×2 六格）
    - **小型（Compact）**：`2500 × 843` px（適合 1 大格、2 格、3 格）
    - **格式與容量**：JPEG 或 PNG，檔案大小須 **≤ 1 MB**
-2. 如需快速重製四宮格底圖，可直接修改 [`scripts/generate-richmenu.ps1`](scripts/generate-richmenu.ps1) 中的文字、配色與標題後執行（Windows PowerShell）：
+2. 如需快速重製底圖，可直接修改 [`scripts/generate-richmenu-3x2.ps1`](scripts/generate-richmenu-3x2.ps1)（六宮格）或 [`scripts/generate-richmenu.ps1`](scripts/generate-richmenu.ps1)（四宮格）中的文字、配色與標題後執行（Windows PowerShell）：
    ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\generate-richmenu.ps1
+   powershell -ExecutionPolicy Bypass -File scripts\generate-richmenu-3x2.ps1
    ```
 3. 前往 [LINE Official Account Manager](https://manager.line.biz/) → 選目標官方帳號 → **圖文選單（Rich menus）→ 建立**：
    - 設定標題、顯示期間、選單列文字、預設顯示狀態（建議選「顯示」）。
@@ -111,11 +111,13 @@
 
 ```text
 .
-├── index.html                    # LINE LIFF 單檔專案管理前端（含雙頁籤 16 功能與深層連結）
-├── richmenu-tig-workflow.jpg     # 2500×1686 四宮格圖文選單底圖（356 KB）
+├── index.html                      # LINE LIFF 單檔專案管理前端（含雙頁籤 16 功能與深層連結）
+├── richmenu-tig-3x2.jpg            # 2500×1686 3×2 六宮格圖文選單底圖（最新版，463 KB）
+├── richmenu-tig-workflow.jpg       # 2500×1686 2×2 四宮格圖文選單底圖（初版備份）
 ├── scripts/
-│   └── generate-richmenu.ps1     # 可重複使用的圖文選單產圖腳本（Windows GDI+）
-└── README.md                     # 本文件（建置歷程總結與新專案 SOP）
+│   ├── generate-richmenu-3x2.ps1   # 3×2 六宮格圖文選單產圖腳本（Windows GDI+）
+│   └── generate-richmenu.ps1       # 2×2 四宮格圖文選單產圖腳本（Windows GDI+）
+└── README.md                       # 本文件（建置歷程總結與新專案 SOP）
 ```
 
 ### 後續擴充建議
